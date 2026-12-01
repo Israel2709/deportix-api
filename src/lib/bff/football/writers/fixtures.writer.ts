@@ -67,21 +67,24 @@ export async function createSoccerFixture(body: unknown) {
   const season = await findSeasonByYear(league.id, seasonYear);
   if (!season?.id) throw notFound('Season not found.');
 
+  const homeId = item.teams.home.id?.trim() || null;
+  const awayId = item.teams.away.id?.trim() || null;
+
   const matchInput = matchCreateSchema.parse({
     date: item.fixture.date,
     status: item.fixture.status?.short ?? item.fixture.status?.long ?? 'NS',
     round: item.league.round ?? null,
     venue: item.fixture.venue?.name ?? null,
     home: {
-      teamId: item.teams.home.id,
-      name: item.teams.home.name ?? null,
-      logo: item.teams.home.logo ?? null,
+      teamId: homeId,
+      name: homeId ? (item.teams.home.name ?? null) : null,
+      logo: homeId ? (item.teams.home.logo ?? null) : null,
       score: item.goals?.home ?? null,
     },
     away: {
-      teamId: item.teams.away.id,
-      name: item.teams.away.name ?? null,
-      logo: item.teams.away.logo ?? null,
+      teamId: awayId,
+      name: awayId ? (item.teams.away.name ?? null) : null,
+      logo: awayId ? (item.teams.away.logo ?? null) : null,
       score: item.goals?.away ?? null,
     },
   });
@@ -95,17 +98,24 @@ export async function updateSoccerFixture(fixtureId: string, body: unknown) {
   const league = await getLeague(item.league.id);
   if (!league || league.sportSlug !== 'soccer') throw notFound('League not found.');
 
+  const homeId = item.teams.home.id?.trim() || null;
+  const awayId = item.teams.away.id?.trim() || null;
+
   const patch = matchUpdateSchema.parse({
     date: item.fixture.date,
     status: item.fixture.status?.short ?? item.fixture.status?.long ?? undefined,
     round: item.league.round ?? undefined,
     venue: item.fixture.venue?.name ?? undefined,
     home: {
-      teamId: item.teams.home.id,
+      teamId: homeId,
+      name: homeId ? (item.teams.home.name ?? null) : null,
+      logo: homeId ? (item.teams.home.logo ?? null) : null,
       score: item.goals?.home ?? undefined,
     },
     away: {
-      teamId: item.teams.away.id,
+      teamId: awayId,
+      name: awayId ? (item.teams.away.name ?? null) : null,
+      logo: awayId ? (item.teams.away.logo ?? null) : null,
       score: item.goals?.away ?? undefined,
     },
   });

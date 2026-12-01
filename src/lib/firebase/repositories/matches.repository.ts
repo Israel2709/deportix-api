@@ -186,8 +186,14 @@ export async function createMatch(
 
   const map = teamMap ?? (await buildTeamMapForLeague(leagueId, sport));
 
-  const homeTeamId = await requireTeamInLeague(leagueId, sport, input.home.teamId, 'home');
-  const awayTeamId = await requireTeamInLeague(leagueId, sport, input.away.teamId, 'away');
+  const homeRawId = input.home.teamId?.trim() || null;
+  const awayRawId = input.away.teamId?.trim() || null;
+  const homeTeamId = homeRawId
+    ? await requireTeamInLeague(leagueId, sport, homeRawId, 'home')
+    : null;
+  const awayTeamId = awayRawId
+    ? await requireTeamInLeague(leagueId, sport, awayRawId, 'away')
+    : null;
 
   const home = resolveSide({ ...input.home, teamId: homeTeamId }, map);
   const away = resolveSide({ ...input.away, teamId: awayTeamId }, map);
@@ -219,7 +225,24 @@ export async function updateMatch(
 ): Promise<MatchDTO> {
   const { config, doc: existing } = await requireLeagueMatch(leagueId, sport, matchId);
 
-  const firestorePatch = buildMatchFirestorePatch(sport, patch);
+  // Resolve/clear team ids the same way as create (null = unassigned).
+  const normalized = { ...patch };
+  if (patch.home?.teamId !== undefined) {
+    const raw = patch.home.teamId?.trim() || null;
+    const teamId = raw
+      ? await requireTeamInLeague(leagueId, sport, raw, 'home')
+      : null;
+    normalized.home = { ...patch.home, teamId };
+  }
+  if (patch.away?.teamId !== undefined) {
+    const raw = patch.away.teamId?.trim() || null;
+    const teamId = raw
+      ? await requireTeamInLeague(leagueId, sport, raw, 'away')
+      : null;
+    normalized.away = { ...patch.away, teamId };
+  }
+
+  const firestorePatch = buildMatchFirestorePatch(sport, normalized);
   firestorePatch.updated_at = new Date().toISOString();
 
   await updateDocFields(config.collections.matches, existing.id, firestorePatch);

@@ -4326,7 +4326,11 @@ components:
       type: object
       required: [teamId]
       properties:
-        teamId: { type: string, description: Team id or external provider id in this league. }
+        teamId:
+          type: [string, 'null']
+          description: |
+            Team id or external provider id in this league. Null/empty stages the
+            fixture without a side so the Back Office can assign teams later.
         name: { type: [string, 'null'], description: Override denormalized name (optional). }
         logo: { type: [string, 'null'], description: Override denormalized logo (optional). }
         score: { type: [integer, 'null'] }

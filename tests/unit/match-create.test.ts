@@ -10,6 +10,19 @@ describe('matchCreateSchema', () => {
     expect(() => matchCreateSchema.parse({ date: '2026-01-01', home: { teamId: 'a' } })).toThrow();
   });
 
+  it('allows null/empty team ids so fixtures can be staged without sides', () => {
+    expect(
+      matchCreateSchema.parse({
+        date: '2026-01-01',
+        home: { teamId: null },
+        away: { teamId: '' },
+      }),
+    ).toMatchObject({
+      home: { teamId: null },
+      away: { teamId: null },
+    });
+  });
+
   it('rejects identical home and away team ids', () => {
     expect(() =>
       matchCreateSchema.parse({

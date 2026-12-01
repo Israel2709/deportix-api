@@ -1,9 +1,15 @@
 import { z } from 'zod';
 import { nullableString, resourceIdSchema } from './primitives';
 
+/** Team id may be omitted/null so the BO can stage fixtures before assigning sides. */
+const optionalTeamIdSchema = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+  z.union([resourceIdSchema, z.null()]).optional(),
+);
+
 const fixtureSideSchema = z
   .object({
-    id: resourceIdSchema,
+    id: optionalTeamIdSchema,
     name: nullableString.optional(),
     logo: nullableString.optional(),
   })
@@ -47,7 +53,9 @@ export const soccerFixtureCreateSchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
-    if (value.teams.home.id === value.teams.away.id) {
+    const homeId = value.teams.home.id ?? null;
+    const awayId = value.teams.away.id ?? null;
+    if (homeId && awayId && homeId === awayId) {
       ctx.addIssue({
         code: 'custom',
         message: 'home and away teams must be different.',

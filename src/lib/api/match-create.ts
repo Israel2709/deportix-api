@@ -4,8 +4,14 @@ import type { SportSlug } from '@/lib/firebase/sport-registry';
 
 const nullableString = z.string().nullable();
 
+const optionalTeamId = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+  z.string().min(1).nullable().optional(),
+);
+
 const matchSideCreateSchema = z.object({
-  teamId: z.string().min(1),
+  /** Null/omitted = TBD; BO can assign teams later. */
+  teamId: optionalTeamId,
   name: nullableString.optional(),
   logo: nullableString.optional(),
   score: z.number().int().nullable().optional(),
@@ -24,7 +30,9 @@ export const matchCreateSchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
-    if (value.home.teamId === value.away.teamId) {
+    const homeId = value.home.teamId ?? null;
+    const awayId = value.away.teamId ?? null;
+    if (homeId && awayId && homeId === awayId) {
       ctx.addIssue({
         code: 'custom',
         message: 'home.teamId and away.teamId must be different.',
@@ -36,7 +44,7 @@ export const matchCreateSchema = z
 export type MatchCreate = z.infer<typeof matchCreateSchema>;
 
 export interface ResolvedMatchSide {
-  teamId: string;
+  teamId: string | null;
   name: string | null;
   logo: string | null;
   score: number | null;
@@ -109,9 +117,10 @@ export function resolveSide(
   side: MatchCreate['home'],
   teamMap: Map<string, TeamLookup>,
 ): ResolvedMatchSide {
-  const fromMap = teamMap.get(side.teamId);
+  const teamId = side.teamId?.trim() || null;
+  const fromMap = teamId ? teamMap.get(teamId) : undefined;
   return {
-    teamId: side.teamId,
+    teamId,
     name: side.name !== undefined ? side.name : (fromMap?.name ?? null),
     logo: side.logo !== undefined ? side.logo : (fromMap?.logo ?? null),
     score: side.score !== undefined ? side.score : null,
