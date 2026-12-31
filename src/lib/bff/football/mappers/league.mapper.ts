@@ -23,7 +23,9 @@ export interface ApiSportsLeagueEntry {
     logo_alt: string | null;
   } | null;
   seasons: Array<{
+    id: string;
     year: number | null;
+    name: string | null;
     start: string | null;
     end: string | null;
     current: boolean;
@@ -80,7 +82,9 @@ export function mapLeagueToApiSports(
           }
         : null),
     seasons: seasons.map((season) => ({
+      id: season.id,
       year: season.year,
+      name: season.name,
       start: season.startDate,
       end: season.endDate,
       current: season.current,

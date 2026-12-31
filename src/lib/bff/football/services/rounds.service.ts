@@ -1,6 +1,6 @@
 import { listRoundsBySeason } from '@/lib/firebase/repositories/rounds.repository';
 import type { RoundsQuery } from '../query-params';
-import { requireLeagueExternalId, requireSeasonYear } from '../query-params';
+import { requireLeagueExternalId, requireSeasonRef } from '../query-params';
 import { resolveSoccerLeague, resolveSoccerSeason } from './leagues.service';
 
 export async function fetchFootballRounds(query: RoundsQuery): Promise<string[]> {
@@ -8,14 +8,16 @@ export async function fetchFootballRounds(query: RoundsQuery): Promise<string[]>
   const league = await resolveSoccerLeague(leagueExternalId);
   if (!league) return [];
 
-  let seasonYear = query.seasonYear;
-  if (seasonYear == null && query.current) {
+  let seasonRef =
+    query.seasonRef ??
+    (query.seasonYear != null ? String(query.seasonYear) : undefined);
+  if (!seasonRef && query.current) {
     const current = await resolveSoccerSeason(league.id);
-    seasonYear = current?.year ?? undefined;
+    seasonRef = current?.id;
   }
-  const resolvedSeasonYear = requireSeasonYear(seasonYear);
+  const resolvedSeasonRef = requireSeasonRef(seasonRef);
 
-  const season = await resolveSoccerSeason(league.id, resolvedSeasonYear);
+  const season = await resolveSoccerSeason(league.id, resolvedSeasonRef);
   if (!season) return [];
 
   const rounds = await listRoundsBySeason(league.id, season.id);

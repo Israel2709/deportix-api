@@ -9,7 +9,7 @@ import {
   soccerBffPutRoute,
   type BffWriteHandler,
 } from '@/lib/bff/football/handler';
-import { parseRoundsQuery, requireLeagueExternalId, requireSeasonYear } from '@/lib/bff/football/query-params';
+import { parseRoundsQuery, requireLeagueExternalId, requireSeasonRef } from '@/lib/bff/football/query-params';
 import { fetchFootballRounds } from '@/lib/bff/football/services/rounds.service';
 import {
   createSoccerRoundEntry,
@@ -29,7 +29,7 @@ export const GET = bffGetRoute(async ({ searchParams }) => {
 export const POST = soccerBffPostRoute('rounds')(async ({ searchParams, body }) => {
   const query = parseRoundsQuery(searchParams);
   const league = requireLeagueExternalId(query.leagueExternalId);
-  const season = requireSeasonYear(query.seasonYear);
+  const season = requireSeasonRef(query.seasonRef);
   const round = await createSoccerRoundEntry(league, season, body);
   return { response: [round], status: 201 };
 });

@@ -15,6 +15,7 @@ const { fetchFootballFixtures } = await import('@/lib/bff/football/services/fixt
 const { fetchFootballRounds } = await import('@/lib/bff/football/services/rounds.service');
 const { fetchFootballStandings } = await import('@/lib/bff/football/services/standings.service');
 const {
+  createSoccerSeasonYear,
   updateSoccerLeagueEntry,
   updateSoccerSeasonYear,
 } = await import('@/lib/bff/football/writers/catalog.writer');
@@ -107,7 +108,10 @@ describe('BFF football services', () => {
     expect(leagues[0]).toMatchObject({
       league: { id: 262, name: 'Liga MX', type: 'League' },
       country: { name: 'Mexico', code: 'MX' },
-      seasons: [{ year: 2026, current: true }, { year: 2025, current: false }],
+      seasons: [
+        { id: 'se_mx26', year: 2026, current: true },
+        { id: 'se_mx25', year: 2025, current: false },
+      ],
     });
   });
 
@@ -178,6 +182,37 @@ describe('BFF football services', () => {
       'lg_mx',
     );
     expect(year).toBe(2026);
+  });
+
+  it('creates and patches a season name', async () => {
+    await createSoccerSeasonYear(
+      { year: 2027, name: 'Apertura 2027', start: '2027-07-18', end: '2027-12-19' },
+      'lg_mx',
+    );
+    const listed = (await fetchFootballLeagues({ id: '262' })) as Array<{
+      seasons: Array<{ id: string; year: number | null; name: string | null }>;
+    }>;
+    const created = listed[0]?.seasons.find((season) => season.year === 2027);
+    expect(created).toMatchObject({ year: 2027, name: 'Apertura 2027' });
+    expect(created?.id).toBeTruthy();
+
+    await updateSoccerSeasonYear(
+      {
+        id: created!.id,
+        year: 2027,
+        name: 'Apertura MX 2027',
+        start: '2027-07-18',
+        end: '2027-12-19',
+        current: false,
+      },
+      'lg_mx',
+    );
+    const updated = (await fetchFootballLeagues({ id: '262' })) as Array<{
+      seasons: Array<{ id: string; name: string | null }>;
+    }>;
+    expect(updated[0]?.seasons.find((season) => season.id === created!.id)).toMatchObject({
+      name: 'Apertura MX 2027',
+    });
   });
 
   it('creates a soccer team and standing', async () => {

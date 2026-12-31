@@ -1,7 +1,7 @@
 import { invalidRequestBody, notFound } from '@/lib/api/errors';
 import { buildCountryMap } from '@/lib/firebase/repositories/countries.repository';
 import { getLeague } from '@/lib/firebase/repositories/leagues.repository';
-import { findSeasonByYear, listSeasonsByLeague } from '@/lib/firebase/repositories/seasons.repository';
+import { listSeasonsByLeague, resolveSeasonRef } from '@/lib/firebase/repositories/seasons.repository';
 import {
   createSoccerStanding,
   deleteSoccerStanding,
@@ -29,14 +29,14 @@ async function resolveStandingContext(item: ReturnType<typeof parseStandingBody>
   const league = await resolveSoccerLeague(item.league.id);
   if (!league) throw notFound('League not found.');
 
-  const seasonYear =
-    typeof item.league.season === 'number'
-      ? item.league.season
-      : Number(item.league.season ?? NaN);
-  if (Number.isNaN(seasonYear)) throw notFound('Season not found.');
+  const seasonRef = item.league.season;
+  if (seasonRef == null || String(seasonRef).trim() === '') {
+    throw notFound('Season not found.');
+  }
 
-  const season = await findSeasonByYear(league.id, seasonYear);
+  const season = await resolveSeasonRef(league.id, seasonRef);
   if (!season?.id) throw notFound('Season not found.');
+  const seasonYear = season.year ?? (typeof seasonRef === 'number' ? seasonRef : Number(seasonRef));
 
   const teamDoc = await requireSoccerTeamInLeague(league.id, item.team.id);
   return { league, season, seasonYear, teamDoc };

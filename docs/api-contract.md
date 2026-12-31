@@ -75,7 +75,8 @@ paths and query params stay the same.
 | --- | --- | --- | --- |
 | GET | `/countries` | — | `?name`, `?code` optional filters. |
 | GET/POST/PATCH/DELETE | `/organizations` | POST `country.name`; PATCH/DELETE `?id` | Sports orgs per country. `GET ?country=`, `?name=`. DELETE blocked if the org has leagues. Additive — Flutter can ignore. |
-| GET | `/leagues` | — | `?id`, `?country`, `?organization`, `?season`, `?current`. Additive `organization` on each entry. |
+| GET | `/leagues` | — | `?id`, `?country`, `?organization`, `?season`, `?current`. Additive `organization` on each entry. Nested `seasons[]` include additive `id` and `name`. |
+| POST/PATCH | `/leagues/seasons` | `league` | POST `{ year, name?, start?, end?, current? }`. PATCH `{ year, current, id?, name?, start?, end? }`. Prefer `id` when a league has two seasons in the same year. |
 | GET | `/leagues/seasons` | — | Global list of season years. |
 | GET | `/teams` | at least one of `league`, `country`, `organization` | Aggregates across matching leagues. Optional `season` **requires** `league`. Response may include `league` + `organization` per entry. |
 | GET | `/fixtures` | `league` and/or `team`, or `id`/`ids` | Full filter set in OpenAPI. |

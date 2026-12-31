@@ -158,7 +158,7 @@ export async function fetchFootballFixtures(query: FixtureQuery): Promise<unknow
     return [];
   }
 
-  const season = await resolveSoccerSeason(leagueId, query.seasonYear);
+  const season = await resolveSoccerSeason(leagueId, query.seasonRef ?? query.seasonYear);
   const docs = season
     ? await listRawMatchesBySeason('soccer', season.id)
     : await listRawMatchesByLeague('soccer', leagueId);

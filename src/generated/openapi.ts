@@ -53,7 +53,7 @@ export const openapiDocument = {
     },
     {
       "name": "bff-tennis",
-      "description": "**BFF Tennis** — Tennis-native BFF under `/tennis/*` for App QD and the Deportix backoffice.\nFull envelope (`get`, `parameters`, `errors`, `results`, `paging`, `response`). Sport slug `tennis`.\nTournaments are editions (e.g. US Open 2026 Men's Singles). Matches carry the bracket graph\n(`competitor1SourceMatchId`, `winnerToMatchId`, …). BYE is an entry type, not a fake match.\nSwagger deep link — `/docs?tag=bff-tennis`.\n"
+      "description": "**BFF Tennis** — Tennis-native BFF under `/tennis/*` for App QD and the Deportix backoffice.\nFull envelope (`get`, `parameters`, `errors`, `results`, `paging`, `response`). Sport slug `tennis`.\nTournaments are editions (e.g. US Open 2026 Men's Singles). Matches carry the bracket graph\n(`competitor1SourceMatchId`, `winnerToMatchId`, …). BYE is an entry type on a competitor slot:\nempty side (`entryType=bye`, no competitorId) means never had an opponent (R1); filled side\nmeans the player advances into that slot via bye. Distinct from walkover (both players set).\nSwagger deep link — `/docs?tag=bff-tennis`.\n"
     }
   ],
   "paths": {
@@ -7173,11 +7173,22 @@ export const openapiDocument = {
             "items": {
               "type": "object",
               "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Season document id. Additive for Back Office."
+                },
                 "year": {
                   "type": [
                     "integer",
                     "null"
                   ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display name (e.g. Apertura 2026). Additive."
                 },
                 "start": {
                   "type": [
@@ -8752,6 +8763,13 @@ export const openapiDocument = {
             ],
             "example": 2026
           },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Apertura 2026"
+          },
           "startDate": {
             "type": [
               "string",
@@ -8972,8 +8990,11 @@ export const openapiDocument = {
         ],
         "properties": {
           "teamId": {
-            "type": "string",
-            "description": "Team id or external provider id in this league."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Team id or external provider id in this league. Null/empty stages the\nfixture without a side so the Back Office can assign teams later.\n"
           },
           "name": {
             "type": [
@@ -10915,6 +10936,7 @@ export const openapiDocument = {
           "finished",
           "retirement",
           "walkover",
+          "bye",
           "disqualification",
           "cancelled"
         ]
@@ -11713,6 +11735,7 @@ export const openapiDocument = {
                       "normal",
                       "retirement",
                       "walkover",
+                      "bye",
                       "disqualification",
                       null
                     ]
@@ -12002,6 +12025,7 @@ export const openapiDocument = {
               "normal",
               "retirement",
               "walkover",
+              "bye",
               "disqualification"
             ]
           },

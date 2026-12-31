@@ -4,7 +4,7 @@ import { withAuth } from '@/lib/api/with-auth';
 import { CACHE } from '@/lib/api/cache';
 import { dataNotAvailable, invalidPathParameter, invalidRequestBody } from '@/lib/api/errors';
 import { requireLeague } from '@/lib/api/route-helpers';
-import { findSeasonByYear } from '@/lib/firebase/repositories/seasons.repository';
+import { resolveSeasonRef } from '@/lib/firebase/repositories/seasons.repository';
 import {
   listParticipantsBySeason,
   replaceSeasonParticipants,
@@ -18,14 +18,10 @@ const replaceBodySchema = z
   })
   .strict();
 
-function parseSeasonYear(params: Record<string, string>): number {
-  const raw = params.seasonYear;
+function parseSeasonRef(params: Record<string, string>): string {
+  const raw = params.seasonYear?.trim();
   if (!raw) throw invalidPathParameter('Missing "seasonYear" path parameter.');
-  const year = Number(raw);
-  if (!Number.isInteger(year) || year < 1800 || year > 3000) {
-    throw invalidPathParameter(`Invalid seasonYear: ${raw}`);
-  }
-  return year;
+  return raw;
 }
 
 export const GET = getRoute(
@@ -34,9 +30,9 @@ export const GET = getRoute(
     if (league.sportSlug !== 'soccer') {
       throw dataNotAvailable('Season participants are only available for soccer.');
     }
-    const year = parseSeasonYear(params);
-    const season = await findSeasonByYear(league.id, year);
-    if (!season) throw dataNotAvailable(`Season ${year} was not found for this league.`);
+    const seasonRef = parseSeasonRef(params);
+    const season = await resolveSeasonRef(league.id, seasonRef);
+    if (!season) throw dataNotAvailable(`Season ${seasonRef} was not found for this league.`);
 
     const participants = await listParticipantsBySeason(season.id);
     return {
@@ -61,9 +57,9 @@ export const PUT = patchRoute(
     if (league.sportSlug !== 'soccer') {
       throw dataNotAvailable('Season participants are only available for soccer.');
     }
-    const year = parseSeasonYear(params);
-    const season = await findSeasonByYear(league.id, year);
-    if (!season) throw dataNotAvailable(`Season ${year} was not found for this league.`);
+    const seasonRef = parseSeasonRef(params);
+    const season = await resolveSeasonRef(league.id, seasonRef);
+    if (!season) throw dataNotAvailable(`Season ${seasonRef} was not found for this league.`);
 
     const parsed = replaceBodySchema.safeParse(body);
     if (!parsed.success) {

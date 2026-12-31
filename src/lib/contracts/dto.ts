@@ -28,6 +28,7 @@ export interface SeasonDTO {
   id: string;
   leagueId: string | null;
   year: number | null;
+  name: string | null;
   startDate: string | null;
   endDate: string | null;
   current: boolean;

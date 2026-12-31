@@ -2,10 +2,10 @@ import { buildCountryMap } from '@/lib/firebase/repositories/countries.repositor
 import { getLeague, listLeagues } from '@/lib/firebase/repositories/leagues.repository';
 import { listOrganizations } from '@/lib/firebase/repositories/organizations.repository';
 import {
-  findSeasonByYear,
   listDistinctSeasonYears,
   listSeasonsByLeague,
   listSeasonsByYear,
+  resolveSeasonRef,
 } from '@/lib/firebase/repositories/seasons.repository';
 import { mapGlobalSeasonYears, mapLeagueToApiSports } from '../mappers/league.mapper';
 import type { LeagueQuery } from '../query-params';
@@ -148,8 +148,13 @@ export async function resolveSoccerLeague(externalOrInternalId: string) {
   return league;
 }
 
-export async function resolveSoccerSeason(leagueId: string, seasonYear?: number) {
-  if (seasonYear != null) return findSeasonByYear(leagueId, seasonYear);
+export async function resolveSoccerSeason(
+  leagueId: string,
+  seasonRef?: string | number,
+) {
+  if (seasonRef != null && String(seasonRef).trim() !== '') {
+    return resolveSeasonRef(leagueId, seasonRef);
+  }
   const seasons = await listSeasonsByLeague(leagueId);
   return seasons.find((season) => season.current) ?? seasons[0] ?? null;
 }

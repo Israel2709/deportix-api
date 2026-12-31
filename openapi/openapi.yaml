@@ -3748,7 +3748,9 @@ components:
           items:
             type: object
             properties:
+              id: { type: string, description: Season document id. Additive for Back Office. }
               year: { type: [integer, 'null'] }
+              name: { type: [string, 'null'], description: Display name (e.g. Apertura 2026). Additive. }
               start: { type: [string, 'null'], format: date }
               end: { type: [string, 'null'], format: date }
               current: { type: boolean }
@@ -4278,6 +4280,7 @@ components:
         id: { type: string }
         leagueId: { type: [string, 'null'] }
         year: { type: [integer, 'null'], example: 2026 }
+        name: { type: [string, 'null'], example: Apertura 2026 }
         startDate: { type: [string, 'null'], format: date }
         endDate: { type: [string, 'null'], format: date }
         current: { type: boolean }

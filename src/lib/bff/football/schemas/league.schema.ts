@@ -18,7 +18,9 @@ const soccerCoverageSchema = z
 
 export const soccerSeasonItemSchema = z
   .object({
+    id: z.string().min(1).optional(),
     year: z.number().int(),
+    name: nullableString.optional(),
     start: nullableString.optional(),
     end: nullableString.optional(),
     current: z.boolean(),

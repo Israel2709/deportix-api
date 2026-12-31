@@ -1,6 +1,6 @@
 import { invalidRequestBody, notFound } from '@/lib/api/errors';
 import { createRound, deleteRound, updateRound } from '@/lib/firebase/repositories/rounds.repository';
-import { findSeasonByYear } from '@/lib/firebase/repositories/seasons.repository';
+import { resolveSeasonRef } from '@/lib/firebase/repositories/seasons.repository';
 import { soccerRoundCreateSchema } from '../schemas/round.schema';
 import { resolveSoccerLeague } from '../services/leagues.service';
 import { resolveDoc } from '@/lib/firebase/repositories/helpers';
@@ -15,21 +15,24 @@ function parseRoundBody(body: unknown) {
   return parsed.data;
 }
 
-async function resolveRoundLeagueSeason(leagueExternalId: string, seasonYear: number) {
+async function resolveRoundLeagueSeason(
+  leagueExternalId: string,
+  seasonRef: string | number,
+) {
   const league = await resolveSoccerLeague(leagueExternalId);
   if (!league) throw invalidRequestBody('League not found.');
-  const season = await findSeasonByYear(league.id, seasonYear);
+  const season = await resolveSeasonRef(league.id, seasonRef);
   if (!season?.id) throw notFound('Season not found.');
   return { league, season };
 }
 
 export async function createSoccerRoundEntry(
   leagueExternalId: string,
-  seasonYear: number,
+  seasonRef: string | number,
   body: unknown,
 ) {
   const input = parseRoundBody(body);
-  const { league, season } = await resolveRoundLeagueSeason(leagueExternalId, seasonYear);
+  const { league, season } = await resolveRoundLeagueSeason(leagueExternalId, seasonRef);
   const round = await createRound(league.id, season.id, input);
   return round.name;
 }

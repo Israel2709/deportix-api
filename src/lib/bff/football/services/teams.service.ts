@@ -29,9 +29,7 @@ async function teamsReferencedByFixtures(
 ): Promise<RawDoc[]> {
   let matches: RawDoc[];
   if (seasonYear != null && String(seasonYear).trim() !== '') {
-    const year = Number(seasonYear);
-    if (!Number.isFinite(year)) return [];
-    const season = await resolveSoccerSeason(leagueId, year);
+    const season = await resolveSoccerSeason(leagueId, seasonYear);
     if (!season) return [];
     matches = await listRawMatchesBySeason('soccer', season.id);
   } else {
@@ -91,20 +89,17 @@ async function teamsForLeagueScope(
 ): Promise<Record<string, unknown>[]> {
   // Preferred path: season participants (many-to-many competition ↔ teams).
   if (season != null && String(season).trim() !== '') {
-    const year = Number(season);
-    if (Number.isFinite(year)) {
-      const seasonRow = await resolveSoccerSeason(league.id, year);
-      if (seasonRow) {
-        const participantIds = await listParticipantTeamIdsBySeason(seasonRow.id);
-        if (participantIds.length > 0) {
-          const docs = await loadTeamsByIds(participantIds);
-          return docs.map((doc) => enrichTeamEntry(doc, league));
-        }
-        // Fallback while migrating: teams referenced by fixtures for that season.
-        const fromFixtures = await teamsReferencedByFixtures(league.id, year);
-        if (fromFixtures.length > 0) {
-          return fromFixtures.map((doc) => enrichTeamEntry(doc, league));
-        }
+    const seasonRow = await resolveSoccerSeason(league.id, season);
+    if (seasonRow) {
+      const participantIds = await listParticipantTeamIdsBySeason(seasonRow.id);
+      if (participantIds.length > 0) {
+        const docs = await loadTeamsByIds(participantIds);
+        return docs.map((doc) => enrichTeamEntry(doc, league));
+      }
+      // Fallback while migrating: teams referenced by fixtures for that season.
+      const fromFixtures = await teamsReferencedByFixtures(league.id, season);
+      if (fromFixtures.length > 0) {
+        return fromFixtures.map((doc) => enrichTeamEntry(doc, league));
       }
     }
   }

@@ -9,7 +9,7 @@ import {
 } from '@/lib/firebase/repositories/teams.repository';
 import { mapStandingsToApiSports } from '../mappers/standing.mapper';
 import type { StandingsQuery } from '../query-params';
-import { requireLeagueExternalId, requireSeasonYear } from '../query-params';
+import { requireLeagueExternalId, requireSeasonRef } from '../query-params';
 import { resolveSoccerLeague, resolveSoccerSeason } from './leagues.service';
 
 /** Fill gaps when a standing row points at a team whose `league_id` is another competition. */
@@ -42,13 +42,18 @@ async function enrichTeamMapsFromStandingDocs(
 
 export async function fetchFootballStandings(query: StandingsQuery): Promise<unknown[]> {
   const leagueExternalId = requireLeagueExternalId(query.leagueExternalId);
-  const seasonYear = requireSeasonYear(query.seasonYear);
+  const seasonRef = requireSeasonRef(
+    query.seasonRef ??
+      (query.seasonYear != null ? String(query.seasonYear) : undefined),
+  );
 
   const league = await resolveSoccerLeague(leagueExternalId);
   if (!league) return [];
 
-  const season = await resolveSoccerSeason(league.id, seasonYear);
+  const season = await resolveSoccerSeason(league.id, seasonRef);
   if (!season) return [];
+  const seasonYear = season.year ?? query.seasonYear;
+  if (seasonYear == null) return [];
 
   const [countryMap, teamMap, teamExternalIds, docs] = await Promise.all([
     buildCountryMap(),

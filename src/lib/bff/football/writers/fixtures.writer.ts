@@ -10,7 +10,7 @@ import {
 import { buildTeamExternalIdMap, buildTeamMapForLeague } from '@/lib/firebase/repositories/teams.repository';
 import { buildCountryMap } from '@/lib/firebase/repositories/countries.repository';
 import { getLeague } from '@/lib/firebase/repositories/leagues.repository';
-import { findSeasonByYear } from '@/lib/firebase/repositories/seasons.repository';
+import { resolveSeasonRef } from '@/lib/firebase/repositories/seasons.repository';
 import { soccerFixtureCreateSchema } from '../schemas/fixture.schema';
 import { mapRawSoccerMatchToApiSports } from '../mappers/fixture.mapper';
 import { buildFixtureLeagueContext } from '../services/fixture-league-context';
@@ -58,13 +58,12 @@ export async function createSoccerFixture(body: unknown) {
   const league = await getLeague(item.league.id);
   if (!league || league.sportSlug !== 'soccer') throw notFound('League not found.');
 
-  const seasonYear =
-    typeof item.league.season === 'number'
-      ? item.league.season
-      : Number(item.league.season ?? NaN);
-  if (Number.isNaN(seasonYear)) throw notFound('Season not found.');
+  const seasonRef = item.league.season;
+  if (seasonRef == null || String(seasonRef).trim() === '') {
+    throw notFound('Season not found.');
+  }
 
-  const season = await findSeasonByYear(league.id, seasonYear);
+  const season = await resolveSeasonRef(league.id, seasonRef);
   if (!season?.id) throw notFound('Season not found.');
 
   const homeId = item.teams.home.id?.trim() || null;

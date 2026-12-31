@@ -8,6 +8,8 @@ export interface FixtureQuery {
   date?: string;
   leagueExternalId?: string;
   seasonYear?: number;
+  /** Year or season document id. */
+  seasonRef?: string;
   teamExternalId?: string;
   last?: number;
   next?: number;
@@ -38,11 +40,15 @@ export interface OrganizationQuery {
 export interface StandingsQuery {
   leagueExternalId?: string;
   seasonYear?: number;
+  /** Year or season document id. */
+  seasonRef?: string;
 }
 
 export interface RoundsQuery {
   leagueExternalId?: string;
   seasonYear?: number;
+  /** Year or season document id. */
+  seasonRef?: string;
   current?: boolean;
 }
 
@@ -60,6 +66,20 @@ export interface TeamQuery {
   organization?: string;
   /** Season year. Requires `league` (participants are league-scoped). */
   season?: string | number;
+}
+
+/** Soccer `?season=` accepts a 4-digit year (API-Sports) or a season document id. */
+export function parseSoccerSeasonRef(value: string | null): string | undefined {
+  const raw = parseStringParam(value);
+  if (!raw) return undefined;
+  return raw;
+}
+
+function seasonYearFromRef(seasonRef: string | undefined): number | undefined {
+  if (!seasonRef || !/^\d+$/.test(seasonRef)) return undefined;
+  const year = Number(seasonRef);
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) return undefined;
+  return year;
 }
 
 function parseBooleanParam(value: string | null): boolean | undefined {
@@ -142,7 +162,8 @@ export function parseFixtureQuery(searchParams: URLSearchParams): FixtureQuery {
     live: parseBooleanParam(searchParams.get('live')),
     date,
     leagueExternalId: parseStringParam(searchParams.get('league')),
-    seasonYear: parseSeasonParam(searchParams.get('season')),
+    seasonRef: parseSoccerSeasonRef(searchParams.get('season')),
+    seasonYear: seasonYearFromRef(parseSoccerSeasonRef(searchParams.get('season'))),
     teamExternalId: parseStringParam(searchParams.get('team')),
     last: parsePositiveInt(searchParams.get('last'), 'last'),
     next: parsePositiveInt(searchParams.get('next'), 'next'),
@@ -158,14 +179,17 @@ export function parseFixtureQuery(searchParams: URLSearchParams): FixtureQuery {
 export function parseStandingsQuery(searchParams: URLSearchParams): StandingsQuery {
   return {
     leagueExternalId: parseStringParam(searchParams.get('league')),
-    seasonYear: parseSeasonParam(searchParams.get('season')),
+    seasonRef: parseSoccerSeasonRef(searchParams.get('season')),
+    seasonYear: seasonYearFromRef(parseSoccerSeasonRef(searchParams.get('season'))),
   };
 }
 
 export function parseRoundsQuery(searchParams: URLSearchParams): RoundsQuery {
+  const seasonRef = parseSoccerSeasonRef(searchParams.get('season'));
   return {
     leagueExternalId: parseStringParam(searchParams.get('league')),
-    seasonYear: parseSeasonParam(searchParams.get('season')),
+    seasonRef,
+    seasonYear: seasonYearFromRef(seasonRef),
     current: parseBooleanParam(searchParams.get('current')),
   };
 }
@@ -184,11 +208,18 @@ export function requireSeasonYear(value: number | undefined): number {
   return value;
 }
 
+export function requireSeasonRef(value: string | undefined): string {
+  if (!value) {
+    throw new ApiError('INVALID_QUERY_PARAMETER', 'The "season" parameter is required.');
+  }
+  return value;
+}
+
 export function parseTeamQuery(searchParams: URLSearchParams): TeamQuery {
   const league = parseStringParam(searchParams.get('league'));
   const country = parseStringParam(searchParams.get('country'));
   const organization = parseStringParam(searchParams.get('organization'));
-  const season = parseSeasonParam(searchParams.get('season'));
+  const season = parseSoccerSeasonRef(searchParams.get('season'));
 
   if (season != null && !league) {
     throw new ApiError(

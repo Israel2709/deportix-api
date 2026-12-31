@@ -93,6 +93,7 @@ export function serializeSeason(id: string, raw: Raw): SeasonDTO {
     id,
     leagueId: asStr(raw.league_id),
     year: asNum(raw.year),
+    name: asStr(raw.name),
     startDate: asStr(raw.start_date),
     endDate: asStr(raw.end_date),
     current: asBool(raw.current),

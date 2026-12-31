@@ -28,9 +28,36 @@ export async function getCurrentSeason(leagueId: string): Promise<SeasonDTO | nu
   return seasons.find((season) => season.current) ?? seasons[0] ?? null;
 }
 
+export function isSeasonYearRef(value: string | number): boolean {
+  const raw = String(value).trim();
+  if (!/^\d+$/.test(raw)) return false;
+  const year = Number(raw);
+  return Number.isInteger(year) && year >= 1900 && year <= 2100;
+}
+
 export async function findSeasonByYear(leagueId: string, year: number): Promise<SeasonDTO | null> {
   const seasons = await listSeasonsByLeague(leagueId);
-  return seasons.find((season) => season.year === year) ?? null;
+  const matches = seasons.filter((season) => season.year === year);
+  return matches.find((season) => season.current) ?? matches[0] ?? null;
+}
+
+export async function listSeasonsByLeagueYear(
+  leagueId: string,
+  year: number,
+): Promise<SeasonDTO[]> {
+  const seasons = await listSeasonsByLeague(leagueId);
+  return seasons.filter((season) => season.year === year);
+}
+
+/** Resolve a season by document id, provider external id, or calendar year. */
+export async function resolveSeasonRef(
+  leagueId: string,
+  seasonRef: string | number,
+): Promise<SeasonDTO | null> {
+  const raw = String(seasonRef).trim();
+  if (!raw) return null;
+  if (isSeasonYearRef(raw)) return findSeasonByYear(leagueId, Number(raw));
+  return findSeasonInLeague(leagueId, raw);
 }
 
 /** Resolve a season by document id or external provider id within a league. */
@@ -86,6 +113,7 @@ export async function listDistinctSeasonYearsForSport(sportSlug: string): Promis
 export async function createSeason(input: {
   leagueId: string;
   year: number;
+  name?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   current?: boolean;
@@ -97,6 +125,7 @@ export async function createSeason(input: {
   const data: Record<string, unknown> = {
     league_id: input.leagueId,
     year: input.year,
+    name: input.name?.trim() || null,
     start_date: input.startDate ?? null,
     end_date: input.endDate ?? null,
     current: input.current ?? false,

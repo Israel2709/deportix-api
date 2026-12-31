@@ -54,6 +54,7 @@ describe('BFF query params', () => {
       live: undefined,
       date: undefined,
       leagueExternalId: '262',
+      seasonRef: '2026',
       seasonYear: 2026,
       teamExternalId: '1',
       last: 5,
@@ -74,10 +75,12 @@ describe('BFF query params', () => {
   it('parses standings and rounds required params', () => {
     expect(parseStandingsQuery(new URLSearchParams('league=262&season=2026'))).toEqual({
       leagueExternalId: '262',
+      seasonRef: '2026',
       seasonYear: 2026,
     });
     expect(parseRoundsQuery(new URLSearchParams('league=262&season=2026&current=true'))).toEqual({
       leagueExternalId: '262',
+      seasonRef: '2026',
       seasonYear: 2026,
       current: true,
     });
@@ -100,7 +103,7 @@ describe('BFF query params', () => {
       league: '262',
       country: undefined,
       organization: 'org_fmf',
-      season: 2026,
+      season: '2026',
     });
   });
 

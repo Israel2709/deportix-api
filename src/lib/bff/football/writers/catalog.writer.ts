@@ -26,14 +26,34 @@ import {
   createSeason,
   deleteSeason,
   findSeasonByYear,
+  findSeasonInLeague,
   listSeasonsByLeague,
+  listSeasonsByLeagueYear,
   updateSeason,
 } from '@/lib/firebase/repositories/seasons.repository';
 import { mapLeagueToApiSports } from '../mappers/league.mapper';
 import { resolveSoccerLeague } from '../services/leagues.service';
 import { resolveCatalogLeagueType } from '@/lib/catalog/league-types.service';
 
-const seasonYearSchema = z.object({ year: z.number().int() }).strict();
+const seasonYearSchema = z
+  .object({
+    year: z.number().int(),
+    name: z.string().nullable().optional(),
+    start: z.string().nullable().optional(),
+    end: z.string().nullable().optional(),
+    current: z.boolean().optional(),
+  })
+  .strict();
+
+const seasonDeleteSchema = z
+  .object({
+    year: z.number().int().optional(),
+    id: z.string().min(1).optional(),
+  })
+  .strict()
+  .refine((value) => value.year != null || Boolean(value.id), {
+    message: 'Body must include { year } or { id }.',
+  });
 
 async function resolveLeagueOrganizationId(
   ref: OrganizationRef | null | undefined,
@@ -70,19 +90,51 @@ async function mappedSoccerLeague(leagueId: string) {
   return mapLeagueToApiSports(league.dto, country, seasons, organization);
 }
 
+async function findSeasonForWrite(
+  leagueId: string,
+  season: { id?: string; year: number },
+) {
+  if (season.id) {
+    const byId = await findSeasonInLeague(leagueId, season.id);
+    if (!byId) throw notFound('Season not found.');
+    return byId;
+  }
+
+  const matches = await listSeasonsByLeagueYear(leagueId, season.year);
+  if (matches.length > 1) {
+    throw invalidRequestBody(
+      'Multiple seasons share this year; send the season id.',
+    );
+  }
+  return matches[0] ?? null;
+}
+
+async function unsetOtherCurrentSeasons(leagueId: string, currentSeasonId: string) {
+  const allSeasons = await listSeasonsByLeague(leagueId);
+  for (const season of allSeasons) {
+    if (season.id !== currentSeasonId && season.current) {
+      await updateSeason(season.id, { current: false });
+    }
+  }
+}
+
 async function syncSoccerLeagueSeasons(
   leagueId: string,
   seasons: SoccerSeasonItem[],
 ): Promise<void> {
-  const currentYear = seasons.find((season) => season.current)?.year ?? null;
+  const currentItem = seasons.find((season) => season.current) ?? null;
 
   for (const season of seasons) {
-    const existing = await findSeasonByYear(leagueId, season.year);
-    const shouldBeCurrent = currentYear != null && season.year === currentYear;
+    const existing = season.id
+      ? await findSeasonInLeague(leagueId, season.id)
+      : await findSeasonByYear(leagueId, season.year);
+    const shouldBeCurrent = Boolean(season.current);
     const patch = {
+      year: season.year,
       start_date: season.start ?? null,
       end_date: season.end ?? null,
       current: shouldBeCurrent,
+      ...(season.name !== undefined ? { name: season.name?.trim() || null } : {}),
       ...(season.coverage !== undefined ? { coverage: season.coverage } : {}),
     };
 
@@ -92,6 +144,7 @@ async function syncSoccerLeagueSeasons(
       await createSeason({
         leagueId,
         year: season.year,
+        name: season.name ?? null,
         startDate: season.start ?? null,
         endDate: season.end ?? null,
         current: shouldBeCurrent,
@@ -100,34 +153,32 @@ async function syncSoccerLeagueSeasons(
     }
   }
 
-  if (currentYear != null) {
+  if (currentItem) {
     const allSeasons = await listSeasonsByLeague(leagueId);
-    for (const season of allSeasons) {
-      if (season.year !== currentYear && season.current) {
-        await updateSeason(season.id, { current: false });
-      }
-    }
+    const currentSeason =
+      (currentItem.id
+        ? allSeasons.find((season) => season.id === currentItem.id)
+        : allSeasons.find((season) => season.year === currentItem.year && season.current)) ??
+      null;
+    if (currentSeason) await unsetOtherCurrentSeasons(leagueId, currentSeason.id);
   }
 }
 
 async function applySoccerSeasonPatch(leagueId: string, season: SoccerSeasonItem): Promise<number> {
-  const existing = await findSeasonByYear(leagueId, season.year);
+  const existing = await findSeasonForWrite(leagueId, season);
   if (!existing) throw notFound('Season not found.');
 
   await updateSeason(existing.id, {
+    year: season.year,
     start_date: season.start ?? null,
     end_date: season.end ?? null,
     current: season.current,
+    ...(season.name !== undefined ? { name: season.name?.trim() || null } : {}),
     ...(season.coverage !== undefined ? { coverage: season.coverage } : {}),
   });
 
   if (season.current) {
-    const allSeasons = await listSeasonsByLeague(leagueId);
-    for (const item of allSeasons) {
-      if (item.year !== season.year && item.current) {
-        await updateSeason(item.id, { current: false });
-      }
-    }
+    await unsetOtherCurrentSeasons(leagueId, existing.id);
   }
 
   return season.year;
@@ -221,7 +272,15 @@ export async function createSoccerSeasonYear(body: unknown, leagueExternalId: st
   const league = await resolveSoccerLeague(leagueExternalId);
   if (!league) throw invalidRequestBody('League not found.');
 
-  await createSeason({ leagueId: league.id, year: parsed.data.year, current: false });
+  const created = await createSeason({
+    leagueId: league.id,
+    year: parsed.data.year,
+    name: parsed.data.name ?? null,
+    startDate: parsed.data.start ?? null,
+    endDate: parsed.data.end ?? null,
+    current: parsed.data.current ?? false,
+  });
+  if (created.current) await unsetOtherCurrentSeasons(league.id, created.id);
   return parsed.data.year;
 }
 
@@ -229,7 +288,7 @@ export async function updateSoccerSeasonYear(body: unknown, leagueExternalId: st
   const parsed = soccerSeasonItemSchema.safeParse(body);
   if (!parsed.success) {
     throw invalidRequestBody(
-      'Body must include { year, current } and optional start, end, coverage.',
+      'Body must include { year, current } and optional id, name, start, end, coverage.',
     );
   }
   const league = await resolveSoccerLeague(leagueExternalId);
@@ -239,11 +298,15 @@ export async function updateSoccerSeasonYear(body: unknown, leagueExternalId: st
 }
 
 export async function deleteSoccerSeasonYear(body: unknown, leagueExternalId: string) {
-  const parsed = seasonYearSchema.safeParse(body);
-  if (!parsed.success) throw invalidRequestBody('Body must include { year: number }.');
+  const parsed = seasonDeleteSchema.safeParse(body);
+  if (!parsed.success) throw invalidRequestBody('Body must include { year: number } or { id }.');
   const league = await resolveSoccerLeague(leagueExternalId);
   if (!league) throw invalidRequestBody('League not found.');
 
-  const season = await findSeasonByYear(league.id, parsed.data.year);
+  const season = parsed.data.id
+    ? await findSeasonInLeague(league.id, parsed.data.id)
+    : parsed.data.year != null
+      ? await findSeasonForWrite(league.id, { year: parsed.data.year })
+      : null;
   if (season) await deleteSeason(season.id);
 }
